@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.DS_Store
+.env
+*.wav
+*.mp3
+*.m4a
+*.mp4
+*.webm
+*.ogg
+*.sqlite3
+*.db
+secrets.yaml
+hotwords.local.txt
+tmp_media/
