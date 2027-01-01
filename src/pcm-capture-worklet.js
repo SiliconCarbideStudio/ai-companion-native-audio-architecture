@@ -11,13 +11,19 @@
  * 3. 通过 Transferable ArrayBuffer 零拷贝递交给主线程，直接经 WebSocket 二进制帧发给服务端；
  * 4. 服务端按握手时的 `audioCtx.sampleRate`（iPhone 常为 48000/44100Hz）执行因果抗混叠降采样至 16kHz。
  *
- * 主线程接入速查（关键 iOS Safari 保命顺序）：
+ * 主线程接入速查（关键 iOS Safari 保命顺序 + 物理三锁关麦）：
  *   1) 在用户点击按钮的【同步手势栈】里，先设 `navigator.audioSession.type = 'play-and-record'`
  *      （iOS 17+ 切成 'playback' 会把麦克风彻底锁死！）；
  *   2) 同步发起 `navigator.mediaDevices.getUserMedia({ audio: true, video: false })`
  *      （默认不强开 echoCancellation，避免 iOS 把外放降级为听筒哑巴音质）；
  *   3) 同步 `new AudioContext()` + 播一段 0.1s 静音 WAV 解锁唯一复用 `<audio>` 节点；
- *   4) 挂载本 worklet：`await ctx.audioWorklet.addModule('/worklets/pcm-capture-worklet.js')`。
+ *   4) 挂载本 worklet：`await ctx.audioWorklet.addModule('/worklets/pcm-capture-worklet.js')`；
+ *   5) 【避坑一】绝不要在前端另写“停顿 1.x 秒自动发 commit”的定时器！断句全权交由服务端
+ *      TurnTracker（2.0s 停顿 + 首尾静音精裁），否则会抢跑把开口前干等几十秒空气打包发出去；
+ *   6) 【避坑二 · 物理三锁关麦】用户点「关麦」时，第一行必须同步执行：
+ *        micTrack.enabled = false; userMuted = true; worklet.port.postMessage({ type: 'pause', paused: true });
+ *      同时沿同一条 WebSocket 发 `{"type": "mute_state", "muted": true}`（不断连！），
+ *      后端入口同步拒收非激活麦帧；再点「开麦」同步恢复 `micTrack.enabled = true` 即可秒级续采。
  */
 
 class PcmCaptureWorkletProcessor extends AudioWorkletProcessor {

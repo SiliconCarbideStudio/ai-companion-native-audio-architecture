@@ -4,9 +4,10 @@
 1. 采集端格式碎片化：iPhone Safari 录出 48kHz audio/mp4、桌面 Chrome 录出 webm/opus、
    实时通话流吐出裸 PCM16；而上游各协议胃口不一（例如 OpenAI `input_audio` 严格只认 mp3/wav，
    发 m4a/webm 会直接 HTTP 400）。
-2. 黄金压缩规格：
-   - 音频统一转 16kHz 单声道 64 kbps MP3（仅 ~8 KB/s，60 秒才 ~480 KB），完整保留呼吸、
-     叹气、笑声、哭腔与微弱环境声，同时 100% 兼容 Gemini / ACP / OpenAI input_audio；
+2. 黄金压缩规格（配合 `src/silence_trimmer.py` 首尾静音精裁）：
+   - 音频先过 `trim_pcm16_silence` 裁掉首尾长空白并拦截 `<0.25s` 纯空白误触，再统一转
+     16kHz 单声道 64 kbps MP3（仅 ~8 KB/s，60 秒才 ~480 KB），完整保留呼吸、叹气、笑声、
+     哭腔与微弱环境声，同时 100% 兼容 Gemini / ACP / OpenAI input_audio；
    - 可选短视频统一转 H.264 480p、3 fps、AAC 64k、`-movflags +faststart` MP4（省掉 90%+ 冗余带宽）；
    - 柔护栏降级时可自动从短视频均匀抽取 3~5 帧 JPEG 关键帧 + 提取 16kHz WAV 音轨送本地转写。
 3. 生产级生命周期治理：
